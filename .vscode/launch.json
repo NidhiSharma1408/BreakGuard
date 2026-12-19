@@ -1,0 +1,24 @@
+{
+	"configurations": [
+		{
+			"type": "swift",
+			"request": "launch",
+			"args": [],
+			"cwd": "${workspaceFolder:BreakGuard}",
+			"name": "Debug BreakGuard",
+			"target": "BreakGuard",
+			"configuration": "debug",
+			"preLaunchTask": "swift: Build Debug BreakGuard"
+		},
+		{
+			"type": "swift",
+			"request": "launch",
+			"args": [],
+			"cwd": "${workspaceFolder:BreakGuard}",
+			"name": "Release BreakGuard",
+			"target": "BreakGuard",
+			"configuration": "release",
+			"preLaunchTask": "swift: Build Release BreakGuard"
+		}
+	]
+}
