@@ -92,6 +92,8 @@ final class AppModel: ObservableObject {
             escapeOpen = false
             escapeText = ""
             if new.phase == .onBreak { suggestion = .random(after: suggestion) }
+            if old.phase == .working && new.phase == .onBreak { SoundEffects.play(.focusComplete) }
+            if new.phase == .working && old.phase != .working { SoundEffects.play(.restart) }
         } else if new.phase == .onBreak {
             let slot = { (e: CycleEngine) in Int((e.plan.rest - e.remaining) / Self.suggestionInterval) }
             if slot(new) != slot(old) { suggestion = .random(after: suggestion) }
@@ -135,6 +137,33 @@ extension AppModel {
     var escapeSummary: String {
         let n = session.escapesRemaining
         return "\(n) of \(EscapeLedger.perDay) emergency escapes left today"
+    }
+
+    var completedToday: Int { session.history.count(on: session.clock.now) }
+
+    var completedSummary: String {
+        let n = completedToday
+        return n == 1 ? "1 focus session completed today" : "\(n) focus sessions completed today"
+    }
+
+    private static let historyDayFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.locale = Locale(identifier: "en_US_POSIX")
+        return f
+    }()
+
+    private static let historyDisplayFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .medium
+        return f
+    }()
+
+    /// A history day key ("yyyy-MM-dd") as a readable date, most recent first
+    /// when used to sort `session.history.sortedDays.reversed()`.
+    static func displayDay(_ key: String) -> String {
+        guard let date = historyDayFormat.date(from: key) else { return key }
+        return historyDisplayFormat.string(from: date)
     }
 
     /// When the next escape becomes usable, for when none is right now.

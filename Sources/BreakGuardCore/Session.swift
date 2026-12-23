@@ -6,12 +6,36 @@ public struct Session: Codable, Equatable {
     public private(set) var engine: CycleEngine
     public private(set) var ledger: EscapeLedger
     public private(set) var clock: TrustedClock
+    /// Completed work intervals, day by day. Added after the first release,
+    /// so it is read as empty from state saved before that.
+    public private(set) var history: PomodoroHistory
+
+    private enum CodingKeys: String, CodingKey { case settings, engine, ledger, clock, history }
 
     public init(reading: ClockReading, settings: BreakSettings = BreakSettings()) {
         self.settings = settings.sanitized()
         clock = TrustedClock(reading)
         engine = CycleEngine(settings: settings)
         ledger = EscapeLedger(now: reading.wall, resetMinute: settings.resetMinute)
+        history = PomodoroHistory()
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        settings = try c.decode(BreakSettings.self, forKey: .settings)
+        engine = try c.decode(CycleEngine.self, forKey: .engine)
+        ledger = try c.decode(EscapeLedger.self, forKey: .ledger)
+        clock = try c.decode(TrustedClock.self, forKey: .clock)
+        history = try c.decodeIfPresent(PomodoroHistory.self, forKey: .history) ?? PomodoroHistory()
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(settings, forKey: .settings)
+        try c.encode(engine, forKey: .engine)
+        try c.encode(ledger, forKey: .ledger)
+        try c.encode(clock, forKey: .clock)
+        try c.encode(history, forKey: .history)
     }
 
     public var escapesRemaining: Int { ledger.remaining(at: clock.now) }
@@ -19,12 +43,13 @@ public struct Session: Codable, Equatable {
 
     public mutating func tick(_ reading: ClockReading, away: Bool) {
         let elapsed = clock.advance(to: reading)
-        engine.advance(by: elapsed.asleep, away: true, settings: settings)
+        var completed = engine.advance(by: elapsed.asleep, away: true, settings: settings)
         // Credit the absence before counting new work, or an interval that was
         // nearly over would start a break the moment the user comes back.
-        if !away { engine.returnFromAway(settings: settings) }
-        engine.advance(by: elapsed.awake, away: away, settings: settings)
+        if !away { completed += engine.returnFromAway(settings: settings) }
+        completed += engine.advance(by: elapsed.awake, away: away, settings: settings)
         ledger.update(now: clock.now, resetMinute: settings.resetMinute)
+        history.record(completed, on: clock.now)
     }
 
     /// Call once after loading from disk (or creating) a session at launch.
@@ -38,8 +63,9 @@ public struct Session: Codable, Equatable {
         ledger.update(now: clock.now, resetMinute: settings.resetMinute)
         let wasWorking = engine.phase == .working
         let rested = elapsed.asleep >= engine.plan.rest
-        engine.advance(by: elapsed.asleep, away: true, settings: settings)
-        engine.returnFromAway(settings: settings)
+        var completed = engine.advance(by: elapsed.asleep, away: true, settings: settings)
+        completed += engine.returnFromAway(settings: settings)
+        history.record(completed, on: clock.now)
 
         if wasWorking && rested && !settings.autoStart && engine.phase == .working {
             engine.becomeIdle()

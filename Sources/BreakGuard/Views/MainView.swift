@@ -4,6 +4,7 @@ import SwiftUI
 struct MainView: View {
     @ObservedObject var model: AppModel
     @State private var showingSettings = false
+    @State private var showingHistory = false
 
     var body: some View {
         VStack(spacing: 20) {
@@ -12,6 +13,11 @@ struct MainView: View {
             Divider()
             durations
             Divider()
+            HStack {
+                Label(model.completedSummary, systemImage: "checkmark.circle")
+                Spacer()
+                Button("History…") { showingHistory = true }
+            }
             HStack {
                 Label(model.escapeSummary, systemImage: "lifepreserver")
                 Spacer()
@@ -26,6 +32,7 @@ struct MainView: View {
         .padding(24)
         .frame(width: 420)
         .sheet(isPresented: $showingSettings) { SettingsView(model: model) }
+        .sheet(isPresented: $showingHistory) { HistoryView(model: model) }
     }
 
     private var status: some View {

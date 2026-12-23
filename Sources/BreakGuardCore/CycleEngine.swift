@@ -81,20 +81,24 @@ public struct CycleEngine: Codable, Equatable {
 
     /// - Parameter away: the user was not at the screen (sleep, lock). Work
     ///   freezes during that time; a break keeps counting down, as it is rest.
-    public mutating func advance(by elapsed: Double, away: Bool, settings: BreakSettings) {
+    /// - Returns: how many work intervals finished during this call.
+    @discardableResult
+    public mutating func advance(by elapsed: Double, away: Bool, settings: BreakSettings) -> Int {
         var left = max(0, elapsed)
+        var completed = 0
         while left > 0 {
             switch phase {
             case .idle, .paused:
-                return
+                return completed
             case .working where away:
                 awayTime += left
-                return
+                return completed
             case .working:
                 let step = min(left, remaining)
                 remaining -= step
                 left -= step
                 if remaining <= 0 {
+                    completed += 1
                     phase = .onBreak
                     remaining = plan.rest
                 }
@@ -105,14 +109,19 @@ public struct CycleEngine: Codable, Equatable {
                 if remaining <= 0 { finishCycle(settings) }
             }
         }
+        return completed
     }
 
     /// The user is back at the screen. An absence at least as long as a break
     /// counts as one, which completes the current cycle.
-    public mutating func returnFromAway(settings: BreakSettings) {
+    /// - Returns: 1 if a work interval finished this way, else 0.
+    @discardableResult
+    public mutating func returnFromAway(settings: BreakSettings) -> Int {
         let rested = awayTime >= plan.rest
         awayTime = 0
-        if phase == .working && rested { finishCycle(settings) }
+        guard phase == .working && rested else { return 0 }
+        finishCycle(settings)
+        return 1
     }
 
     /// Used at launch after a long shutdown when automatic start is off.
