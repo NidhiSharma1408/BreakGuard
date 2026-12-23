@@ -9,7 +9,8 @@ struct HistoryView: View {
         let days = model.session.history.sortedDays.reversed()
         VStack(alignment: .leading, spacing: 14) {
             Text("Focus History").font(.headline)
-            Text("\(model.session.history.total) focus sessions completed in total")
+            Text(model.session.history.total == 1
+                 ? "1 focus session completed in total" : "\(model.session.history.total) focus sessions completed in total")
                 .font(.callout).foregroundStyle(.secondary)
             Divider()
             if days.isEmpty {

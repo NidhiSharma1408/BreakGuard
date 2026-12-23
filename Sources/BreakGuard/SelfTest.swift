@@ -98,6 +98,9 @@ enum SelfTest {
             let settings = NSHostingView(rootView: SettingsView(model: model))
             settings.frame.size = settings.fittingSize
             snapshot(settings, "settings")
+            let history = NSHostingView(rootView: HistoryView(model: model))
+            history.frame.size = history.fittingSize
+            snapshot(history, "history")
         }
         let timer = Timer(timeInterval: 0.05, repeats: true) { _ in
             let engine = model.engine
@@ -121,6 +124,12 @@ enum SelfTest {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                         check("screen and system controls restored", panel() == nil && NSApp.currentSystemPresentationOptions.isEmpty)
                         log("frontmost: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")")
+                        if model.session.history.total > 0 {
+                            snapshot(window.contentView, "main-after-cycle")
+                            let history = NSHostingView(rootView: HistoryView(model: model))
+                            history.frame.size = history.fittingSize
+                            snapshot(history, "history-after-cycle")
+                        }
                     }
                 }
             }
